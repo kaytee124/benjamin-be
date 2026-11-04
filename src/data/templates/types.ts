@@ -87,11 +87,19 @@ export function uniqueOptions(
   distractors: string[]
 ): string[] {
   const set = new Set<string>([correct, ...distractors]);
-  const opts = [...set];
-  while (opts.length < 4) {
-    opts.push(String(Number(correct) + randInt(rng, 1, 9)));
+  const numeric = Number.isFinite(Number(correct));
+  let guard = 0;
+  while (set.size < 4 && guard < 50) {
+    guard += 1;
+    if (numeric) {
+      const delta = randInt(rng, 1, 9) * (rng() < 0.5 ? -1 : 1);
+      const candidate = Number(correct) + delta;
+      if (candidate !== Number(correct)) set.add(String(candidate));
+    } else {
+      set.add("None of these");
+    }
   }
-  return shuffleInPlace(rng, opts.slice(0, 4));
+  return shuffleInPlace(rng, [...set].slice(0, 4));
 }
 
 export function gcd(a: number, b: number): number {

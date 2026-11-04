@@ -80,6 +80,88 @@ export function coordPlaneLineSvg(opts: {
   return svgWrap(opts.title ?? "Linear graph on a coordinate plane", body);
 }
 
+/** Number line showing an inequality solution: open/closed dot at `value` and a ray. */
+export function numberLineInequalitySvg(opts: {
+  value: number;
+  /** ">" or ">=" shade right; "<" or "<=" shade left. */
+  direction: "right" | "left";
+  closed: boolean;
+  min?: number;
+  max?: number;
+  title?: string;
+}): string {
+  const min = opts.min ?? opts.value - 5;
+  const max = opts.max ?? opts.value + 5;
+  const span = max - min || 1;
+  const xOf = (v: number) => 30 + ((v - min) / span) * 300;
+  const y = 70;
+  const ticks: string[] = [];
+  for (let v = min; v <= max; v += 1) {
+    const x = xOf(v);
+    ticks.push(
+      `<line x1="${x}" y1="${y - 6}" x2="${x}" y2="${y + 6}" stroke="${MUTED}" stroke-width="1"/><text x="${x}" y="${y + 22}" text-anchor="middle" font-size="11" fill="${MUTED}">${v}</text>`
+    );
+  }
+  const px = xOf(opts.value);
+  const rayEnd = opts.direction === "right" ? xOf(max) + 10 : xOf(min) - 10;
+  const arrow =
+    opts.direction === "right"
+      ? `<polygon points="${rayEnd},${y} ${rayEnd - 10},${y - 6} ${rayEnd - 10},${y + 6}" fill="${ACCENT}"/>`
+      : `<polygon points="${rayEnd},${y} ${rayEnd + 10},${y - 6} ${rayEnd + 10},${y + 6}" fill="${ACCENT}"/>`;
+  const body = `
+    <rect x="8" y="8" width="344" height="124" fill="#fafbfc" stroke="#d8dee6" rx="4"/>
+    <line x1="20" y1="${y}" x2="340" y2="${y}" stroke="${INK}" stroke-width="1.5"/>
+    ${ticks.join("")}
+    <line x1="${px}" y1="${y}" x2="${rayEnd}" y2="${y}" stroke="${ACCENT}" stroke-width="4"/>
+    ${arrow}
+    <circle cx="${px}" cy="${y}" r="7" fill="${opts.closed ? ACCENT : "#fafbfc"}" stroke="${ACCENT}" stroke-width="2.5"/>
+  `;
+  return svgWrap(opts.title ?? "Inequality on a number line", body, 360, 140);
+}
+
+/**
+ * L-shaped composite figure: a big rectangle W x H with a notch cut from the
+ * top-right corner of size (W - w2) x (H - h2). Outer sides labeled.
+ */
+export function compositeLShapeSvg(opts: {
+  width: number;
+  height: number;
+  /** Width of the lower full-width part remaining after the notch (left column width). */
+  innerWidth: number;
+  /** Height of the bottom strip (full width). */
+  innerHeight: number;
+  title?: string;
+}): string {
+  const maxDim = Math.max(opts.width, opts.height);
+  const scale = 170 / maxDim;
+  const ox = 60;
+  const oy = 230;
+  const W = opts.width * scale;
+  const H = opts.height * scale;
+  const w2 = opts.innerWidth * scale;
+  const h2 = opts.innerHeight * scale;
+  // Points clockwise from bottom-left
+  const pts = [
+    [ox, oy],
+    [ox + W, oy],
+    [ox + W, oy - h2],
+    [ox + w2, oy - h2],
+    [ox + w2, oy - H],
+    [ox, oy - H],
+  ]
+    .map((p) => p.join(","))
+    .join(" ");
+  const body = `
+    <rect x="8" y="8" width="344" height="264" fill="#fafbfc" stroke="#d8dee6" rx="4"/>
+    <polygon points="${pts}" fill="#e8f0ff" stroke="${INK}" stroke-width="2.5"/>
+    <text x="${ox + W / 2}" y="${oy + 18}" text-anchor="middle" font-size="13" fill="${INK}">${opts.width}</text>
+    <text x="${ox - 12}" y="${oy - H / 2}" text-anchor="end" font-size="13" fill="${INK}">${opts.height}</text>
+    <text x="${ox + W + 12}" y="${oy - h2 / 2}" text-anchor="start" font-size="13" fill="${INK}">${opts.innerHeight}</text>
+    <text x="${ox + w2 / 2}" y="${oy - H - 8}" text-anchor="middle" font-size="13" fill="${INK}">${opts.innerWidth}</text>
+  `;
+  return svgWrap(opts.title ?? "Composite L-shaped figure", body);
+}
+
 /** Right triangle with legs a (horizontal) and b (vertical), hypotenuse unlabeled. */
 export function rightTriangleSvg(opts: {
   a: number;
