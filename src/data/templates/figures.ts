@@ -316,3 +316,102 @@ export function spinnerSvg(opts: {
   `;
   return svgWrap(opts.title ?? "Spinner", body);
 }
+
+/** Pie chart with unequal percentage slices and labels (name + percent). */
+export function pieChartSvg(opts: {
+  slices: { label: string; percent: number; color: string }[];
+  title?: string;
+}): string {
+  const cx = 150;
+  const cy = 140;
+  const r = 100;
+  const total = opts.slices.reduce((s, x) => s + x.percent, 0) || 100;
+  const parts: string[] = [];
+  let angle = -Math.PI / 2;
+  const legend: string[] = [];
+  opts.slices.forEach((slice, i) => {
+    const sweep = (slice.percent / total) * Math.PI * 2;
+    const a0 = angle;
+    const a1 = angle + sweep;
+    angle = a1;
+    const x0 = cx + r * Math.cos(a0);
+    const y0 = cy + r * Math.sin(a0);
+    const x1 = cx + r * Math.cos(a1);
+    const y1 = cy + r * Math.sin(a1);
+    const large = sweep > Math.PI ? 1 : 0;
+    parts.push(
+      `<path d="M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${slice.color}" stroke="${INK}" stroke-width="1.5"/>`
+    );
+    const mid = (a0 + a1) / 2;
+    if (slice.percent >= 8) {
+      const lx = cx + r * 0.55 * Math.cos(mid);
+      const ly = cy + r * 0.55 * Math.sin(mid);
+      parts.push(
+        `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#fff" font-weight="600">${slice.percent}%</text>`
+      );
+    }
+    const ly = 40 + i * 22;
+    legend.push(
+      `<rect x="270" y="${ly}" width="14" height="14" fill="${slice.color}" stroke="${INK}" stroke-width="1"/><text x="290" y="${ly + 12}" font-size="12" fill="${INK}">${escapeXml(slice.label)} ${slice.percent}%</text>`
+    );
+  });
+  const body = `
+    <rect x="8" y="8" width="344" height="264" fill="#fafbfc" stroke="#d8dee6" rx="4"/>
+    ${parts.join("")}
+    ${legend.join("")}
+  `;
+  return svgWrap(opts.title ?? "Pie chart", body);
+}
+
+/**
+ * Line graph for hourly charge (y = rate · x through origin).
+ * Auto-scales so the line fits the plot for GED-style rate comparisons.
+ */
+export function hourlyChargeGraphSvg(opts: {
+  rate: number;
+  xMax?: number;
+  xLabel?: string;
+  yLabel?: string;
+  title?: string;
+}): string {
+  const xMax = opts.xMax ?? 6;
+  const yMax = opts.rate * xMax;
+  const ox = 55;
+  const oy = 230;
+  const plotW = 270;
+  const plotH = 190;
+  const sx = plotW / xMax;
+  const sy = plotH / (yMax || 1);
+  const map = (x: number, y: number) => ({
+    x: ox + x * sx,
+    y: oy - y * sy,
+  });
+
+  const ticks: string[] = [];
+  for (let x = 0; x <= xMax; x += 1) {
+    const p = map(x, 0);
+    ticks.push(
+      `<line x1="${p.x}" y1="${oy - 4}" x2="${p.x}" y2="${oy + 4}" stroke="${MUTED}" stroke-width="1"/><text x="${p.x}" y="${oy + 16}" text-anchor="middle" font-size="10" fill="${MUTED}">${x}</text>`
+    );
+  }
+  const yStep = yMax <= 60 ? 10 : yMax <= 120 ? 20 : 30;
+  for (let y = 0; y <= yMax + 0.01; y += yStep) {
+    const p = map(0, y);
+    ticks.push(
+      `<line x1="${ox - 4}" y1="${p.y}" x2="${ox + 4}" y2="${p.y}" stroke="${MUTED}" stroke-width="1"/><text x="${ox - 8}" y="${p.y + 3}" text-anchor="end" font-size="10" fill="${MUTED}">${Math.round(y)}</text>`
+    );
+  }
+
+  const p0 = map(0, 0);
+  const p1 = map(xMax, opts.rate * xMax);
+  const body = `
+    <rect x="8" y="8" width="344" height="264" fill="#fafbfc" stroke="#d8dee6" rx="4"/>
+    <line x1="${ox}" y1="${oy - plotH}" x2="${ox}" y2="${oy}" stroke="${INK}" stroke-width="1.5"/>
+    <line x1="${ox}" y1="${oy}" x2="${ox + plotW}" y2="${oy}" stroke="${INK}" stroke-width="1.5"/>
+    <text x="${ox + plotW / 2}" y="268" text-anchor="middle" font-size="11" fill="${INK}">${escapeXml(opts.xLabel ?? "Hours")}</text>
+    <text x="16" y="24" font-size="11" fill="${INK}">${escapeXml(opts.yLabel ?? "Amount ($)")}</text>
+    ${ticks.join("")}
+    <line x1="${p0.x}" y1="${p0.y}" x2="${p1.x}" y2="${p1.y}" stroke="${ACCENT}" stroke-width="2.5"/>
+  `;
+  return svgWrap(opts.title ?? "Hourly charge graph", body, 360, 280);
+}

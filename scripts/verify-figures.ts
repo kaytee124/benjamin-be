@@ -16,6 +16,10 @@ const FIGURE_TEMPLATE_IDS = [
   "scatter-trend",
   "transversal-parallel",
   "similar-triangles",
+  "pie-percent-total",
+  "compare-table-graph-rate",
+  "inequality-number-line",
+  "composite-area",
 ] as const;
 
 let failures = 0;

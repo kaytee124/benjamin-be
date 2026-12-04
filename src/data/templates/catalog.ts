@@ -20,7 +20,9 @@ import {
   boxPlotSvg,
   compositeLShapeSvg,
   coordPlaneLineSvg,
+  hourlyChargeGraphSvg,
   numberLineInequalitySvg,
+  pieChartSvg,
   rightTriangleSvg,
   scatterSvg,
   similarTrianglesSvg,
@@ -1649,6 +1651,29 @@ const templates: QuestionTemplate[] = [
     allowNoCalc: true,
     allowCalc: true,
     generate: (rng) => {
+      // GED often mixes parentheses and exponents: a − b(c − d)²
+      if (rng() < 0.55) {
+        const a = randInt(rng, 12, 24);
+        const b = randInt(rng, 2, 4);
+        const c = randInt(rng, 3, 6);
+        const d = randInt(rng, 1, c - 1);
+        const inner = c - d;
+        const value = a - b * inner * inner;
+        const correct = String(value);
+        return {
+          type: "multiple_choice",
+          topic: "integers",
+          prompt: `Simplify using the order of operations: ${a} − ${b}(${c} − ${d})².`,
+          options: uniqueOptions(rng, correct, [
+            String(a - b * inner), // forgot to square
+            String((a - b * inner) * (a - b * inner)), // squared whole leftover
+            String(a - b * c - d), // ignored parentheses
+            String(b * inner * inner - a), // sign flip
+          ]),
+          correctAnswer: correct,
+          explanation: `Parentheses first: ${c} − ${d} = ${inner}. Then square: ${inner}² = ${inner * inner}. Then multiply: ${b}×${inner * inner} = ${b * inner * inner}. Then subtract: ${a} − ${b * inner * inner} = ${value}.`,
+        };
+      }
       const a = randInt(rng, 2, 8);
       const b = randInt(rng, 2, 6);
       const c = randInt(rng, 1, 5);
@@ -3090,6 +3115,318 @@ const templates: QuestionTemplate[] = [
         ]),
         correctAnswer: correct,
         explanation: `From ${clockLabel(startHour)} to ${clockLabel(endHour)} is ${hours} hours. ${money(total)} ÷ ${hours} = ${correct} per hour.`,
+      };
+    },
+  },
+
+  // —— GED screenshot gap fill ——
+  {
+    id: "rational-undefined",
+    topic: "algebra",
+    allowNoCalc: true,
+    allowCalc: true,
+    generate: (rng) => {
+      const a = pick(rng, [2, 3, 4, 5, 6]); // numerator zero at −a
+      const root = pick(rng, [2, 3, 4, 5, 6].filter((v) => v !== a));
+      const factored = rng() < 0.6;
+      const num = `x + ${a}`;
+      const den = factored ? `x(x − ${root})` : `x² − ${root}x`;
+      const expr = `(${num}) / (${den})`;
+      const correct = `0 and ${root}`;
+      const context = pick(rng, [
+        "The charge between particles is given by the expression",
+        "A rational expression is shown",
+        "An expression for a rate is given by",
+      ]);
+      return {
+        type: "multiple_choice",
+        topic: "algebra",
+        prompt: `${context}: ${expr}, where x is a real number. What value(s) of x make the expression undefined?`,
+        options: uniqueOptions(rng, correct, [
+          `${root} and −${a}`, // includes numerator zero
+          `0 and −${a}`,
+          `−${a}`,
+          String(root),
+        ]),
+        correctAnswer: correct,
+        explanation: `A fraction is undefined when the denominator is 0. Set ${den} = 0 → x = 0 or x = ${root}. The numerator zero (x = −${a}) makes the value 0, not undefined.`,
+      };
+    },
+  },
+  {
+    id: "sphere-surface-area",
+    topic: "surface-area",
+    allowNoCalc: false,
+    allowCalc: true,
+    generate: (rng) => {
+      const fromDiameter = rng() < 0.55;
+      const rTenths = pick(rng, [25, 30, 35, 40, 41, 45, 50]); // 2.5–5.0
+      const r = rTenths / 10;
+      const diameter = Math.round(r * 2 * 10) / 10;
+      const sa = 4 * 3.14 * r * r;
+      const rounded = Math.round(sa * 10) / 10; // nearest tenth (GED screenshot used whole; we allow tenth or whole)
+      const toWhole = rng() < 0.5;
+      const correctNum = toWhole ? Math.round(sa) : rounded;
+      const correct = String(correctNum);
+      const volume = Math.round((4 / 3) * 3.14 * r * r * r * 10) / 10;
+      const given = fromDiameter
+        ? `diameter of ${diameter}`
+        : `radius of ${r}`;
+      const roundWord = toWhole ? "nearest whole number" : "nearest tenth";
+      return {
+        type: "multiple_choice",
+        topic: "surface-area",
+        prompt: `A ball has a ${given} inches. Using SA = 4πr² and π = 3.14, what is the surface area to the ${roundWord}?`,
+        options: uniqueOptions(rng, correct, [
+          String(toWhole ? Math.round(volume) : Math.round(volume * 10) / 10),
+          String(toWhole ? Math.round(3.14 * r * r) : Math.round(3.14 * r * r * 10) / 10),
+          String(toWhole ? Math.round(2 * 3.14 * r) : Math.round(2 * 3.14 * r * 10) / 10),
+          String(
+            toWhole
+              ? Math.round(4 * 3.14 * diameter * diameter)
+              : Math.round(4 * 3.14 * diameter * diameter * 10) / 10
+          ),
+        ]),
+        correctAnswer: correct,
+        explanation: fromDiameter
+          ? `Radius = ${diameter} ÷ 2 = ${r}. SA = 4 × 3.14 × ${r}² ≈ ${sa.toFixed(2)} → ${correct}.`
+          : `SA = 4 × 3.14 × ${r}² ≈ ${sa.toFixed(2)} → ${correct}.`,
+      };
+    },
+  },
+  {
+    id: "pie-percent-total",
+    topic: "percent",
+    allowNoCalc: false,
+    allowCalc: true,
+    generate: (rng) => {
+      const names = shuffleInPlace(rng, [
+        "Jones",
+        "Davis",
+        "Johnson",
+        "Nguyen",
+        "Smith",
+        "Lee",
+        "Garcia",
+        "Patel",
+      ]).slice(0, 5);
+      // Build percents that sum to 100 with nice integers
+      const raw = [randInt(rng, 8, 18), randInt(rng, 10, 22), randInt(rng, 15, 28), randInt(rng, 12, 24)];
+      const sum4 = raw.reduce((s, x) => s + x, 0);
+      const percents = [...raw, 100 - sum4];
+      if (percents[4] < 8 || percents[4] > 40) {
+        // fallback fixed pie like the screenshot
+        percents.splice(0, 5, 23, 8, 24, 11, 34);
+      }
+      const colors = ["#3b6fd8", "#1e3a6e", "#e07a2f", "#7a8490", "#e0b92f"];
+      const slices = names.map((label, i) => ({
+        label,
+        percent: percents[i],
+        color: colors[i],
+      }));
+      const idx = randInt(rng, 0, 4);
+      const pct = percents[idx];
+      // totals divisible by 100 → vote counts stay integers for any integer %
+      const total = pick(rng, [10000, 12000, 15000, 20000, 25000, 27300]);
+      const votes = (total * pct) / 100;
+      const correct = String(total);
+      const askOther = rng() < 0.35 && names.length > 1;
+      if (askOther) {
+        const other = (idx + 1) % 5;
+        const otherVotes = (total * percents[other]) / 100;
+        return {
+          type: "multiple_choice",
+          topic: "percent",
+          prompt: `In a local election, five candidates received the percentages of votes shown. If ${names[idx]} received ${votes} votes, how many votes did ${names[other]} receive?`,
+          options: uniqueOptions(rng, String(otherVotes), [
+            String(total),
+            String(votes),
+            String(Math.round(votes * (percents[other] / pct))),
+            String(Math.round(total * (percents[other] / 100) * 0.1)),
+          ]),
+          correctAnswer: String(otherVotes),
+          explanation: `Total votes = ${votes} ÷ (${pct}/100) = ${total}. ${names[other]}: ${percents[other]}% of ${total} = ${otherVotes}.`,
+          figureSvg: pieChartSvg({
+            slices,
+            title: "Election results",
+          }),
+        };
+      }
+      return {
+        type: "multiple_choice",
+        topic: "percent",
+        prompt: `In a local election, five candidates received the percentages of votes shown. If ${names[idx]} received ${votes} votes, how many total votes were there?`,
+        options: uniqueOptions(rng, correct, [
+          String(Math.round(votes * (pct / 100))),
+          String(Math.round(votes / pct)),
+          String(total + 200),
+          String(Math.round(votes * 100)),
+        ]),
+        correctAnswer: correct,
+        explanation: `${pct}% of the total is ${votes}, so total = ${votes} ÷ (${pct}/100) = ${votes} × 100 ÷ ${pct} = ${total}.`,
+        figureSvg: pieChartSvg({
+          slices,
+          title: "Election results",
+        }),
+      };
+    },
+  },
+  {
+    id: "verbal-to-expression",
+    topic: "algebra",
+    allowNoCalc: true,
+    allowCalc: true,
+    generate: (rng) => {
+      const n = pick(rng, [3, 4, 5, 6, 7, 8]);
+      const k = pick(rng, [2, 3, 4]);
+      // Pattern matching the screenshot: quotient of twice (n less than a number) and product of k and a number
+      const pattern = pick(rng, ["quotient-twice-less", "product-sum", "twice-difference"] as const);
+      if (pattern === "quotient-twice-less") {
+        const phrase = `The quotient of twice the quantity of ${n === 6 ? "six" : String(n)} less than a number, and the product of ${k === 3 ? "three" : String(k)} and a number`;
+        const correct = `2(x − ${n})/(${k}x)`;
+        return {
+          type: "multiple_choice",
+          topic: "algebra",
+          prompt: `A phrase is shown: "${phrase}." Which expression is equivalent to this phrase?`,
+          options: uniqueOptions(rng, correct, [
+            `2(${n} − x)/(${k}x)`, // reversed "less than"
+            `2(x − ${n})/${k} · x`, // multiplied by x instead of dividing by kx
+            `2(${n} − x)/${k} · x`,
+          ]),
+          correctAnswer: correct,
+          explanation: `"${n} less than a number" is x − ${n}. Twice that quantity is 2(x − ${n}). The product of ${k} and a number is ${k}x. Quotient means divide: ${correct}.`,
+        };
+      }
+      if (pattern === "product-sum") {
+        const phrase = `The product of ${k} and the quantity of a number increased by ${n}`;
+        const correct = `${k}(x + ${n})`;
+        return {
+          type: "multiple_choice",
+          topic: "algebra",
+          prompt: `Which expression is equivalent to: "${phrase}"?`,
+          options: uniqueOptions(rng, correct, [
+            `${k}x + ${n}`,
+            `${k}(x − ${n})`,
+            `${k}x + ${k + n}`,
+          ]),
+          correctAnswer: correct,
+          explanation: `"A number increased by ${n}" is x + ${n}. The product with ${k} is ${k}(x + ${n}).`,
+        };
+      }
+      const phrase = `Twice the difference of a number and ${n}`;
+      const correct = `2(x − ${n})`;
+      return {
+        type: "multiple_choice",
+        topic: "algebra",
+        prompt: `Which expression is equivalent to: "${phrase}"?`,
+        options: uniqueOptions(rng, correct, [
+          `2(${n} − x)`,
+          `2x − ${n}`,
+          `2x + ${n}`,
+        ]),
+        correctAnswer: correct,
+        explanation: `Difference of a number and ${n} is x − ${n}. Twice that is 2(x − ${n}).`,
+      };
+    },
+  },
+  {
+    id: "mean-hours-table",
+    topic: "data",
+    allowNoCalc: false,
+    allowCalc: true,
+    generate: (rng) => {
+      const weeks = 5;
+      const target = pick(rng, [30, 32, 35, 36, 40]);
+      const known = [
+        randInt(rng, target - 8, target + 4),
+        randInt(rng, target - 6, target + 5),
+        randInt(rng, target - 10, target + 2),
+        randInt(rng, target - 5, target + 3),
+      ];
+      const missingIndex = randInt(rng, 0, weeks - 1);
+      // Place known hours around the missing week
+      const hours: (number | null)[] = [];
+      let ki = 0;
+      for (let i = 0; i < weeks; i++) {
+        if (i === missingIndex) hours.push(null);
+        else hours.push(known[ki++]);
+      }
+      const knownSum = known.reduce((s, x) => s + x, 0);
+      const need = target * weeks - knownSum;
+      // Ensure a sensible positive answer
+      if (need < 1 || need > 60) {
+        const fallbackNeed = 43;
+        const fallbackKnown = [28, 33, 26, 30];
+        const correct = String(fallbackNeed);
+        return {
+          type: "multiple_choice",
+          topic: "data",
+          prompt: `To remain full-time, you have to average at least 32 hours per week. Hours worked: Week 1: 28; Week 2: 33; Week 3: 26; Week 4: ?; Week 5: 30. How many hours must you work in week 4 to be considered full-time?`,
+          options: uniqueOptions(rng, correct, ["32", "35", "41", "28"]),
+          correctAnswer: correct,
+          explanation: `Need 32 × 5 = 160 total hours. 28+33+26+30 = 117, so week 4 needs 160 − 117 = 43.`,
+        };
+      }
+      const rows = hours
+        .map((h, i) => `Week ${i + 1}: ${h === null ? "?" : h}`)
+        .join("; ");
+      const correct = String(need);
+      return {
+        type: "multiple_choice",
+        topic: "data",
+        prompt: `To remain full-time, you have to average at least ${target} hours per week. Hours worked: ${rows}. How many hours must you work in week ${missingIndex + 1} to be considered full-time?`,
+        options: uniqueOptions(rng, correct, [
+          String(target),
+          String(need - 2),
+          String(need + 2),
+          String(Math.round(knownSum / (weeks - 1))),
+        ]),
+        correctAnswer: correct,
+        explanation: `Need ${target} × ${weeks} = ${target * weeks} total hours. Known sum = ${knownSum}, so week ${missingIndex + 1} needs ${target * weeks} − ${knownSum} = ${need}.`,
+      };
+    },
+  },
+  {
+    id: "compare-table-graph-rate",
+    topic: "graphs",
+    allowNoCalc: false,
+    allowCalc: true,
+    generate: (rng) => {
+      const names = shuffleInPlace(rng, ["Maria", "David", "Aisha", "Luis", "Priya", "Jordan"]);
+      const nameA = names[0];
+      const nameB = names[1];
+      const rateA = pick(rng, [25, 30, 35, 40, 45]);
+      let rateB = pick(rng, [20, 25, 30, 35, 40, 50]);
+      if (rateB === rateA) rateB = rateA + 5;
+      const askH = pick(rng, [4, 5, 6]);
+      const chargeA = rateA * askH;
+      const chargeB = rateB * askH;
+      const diff = Math.abs(chargeA - chargeB);
+      const correct = String(diff);
+      // Table for A at even hours
+      const tableHours = [2, 4, 6, 8].filter((h) => h !== askH || true);
+      const tableRows = tableHours
+        .map((h) => `${h} hrs → $${rateA * h}`)
+        .join("; ");
+      return {
+        type: "multiple_choice",
+        topic: "graphs",
+        prompt: `${nameA} and ${nameB} each own a house-cleaning business. The amount ${nameA} charges by the hour is shown in the table: ${tableRows}. The amount ${nameB} charges by the hour is shown in the graph. What is the difference between the amounts they charge for ${askH} hours of work?`,
+        options: uniqueOptions(rng, correct, [
+          String(Math.abs(rateA - rateB)),
+          String(chargeA),
+          String(chargeB),
+          String(diff + rateA),
+        ]),
+        correctAnswer: correct,
+        explanation: `${nameA}'s rate is $${rateA}/hr, so ${askH} hours = $${chargeA}. ${nameB}'s rate is $${rateB}/hr, so ${askH} hours = $${chargeB}. Difference = |${chargeA} − ${chargeB}| = $${diff}.`,
+        figureSvg: hourlyChargeGraphSvg({
+          rate: rateB,
+          xMax: 6,
+          xLabel: "Number of Hours Worked",
+          yLabel: "Amount Charged ($)",
+          title: `${nameB}'s cleaning charges`,
+        }),
       };
     },
   },
